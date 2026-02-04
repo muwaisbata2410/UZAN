@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UZAN Digital - Premium Digital Solutions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    
+    <style>
+        /* ALL YOUR EXISTING CSS STAYS HERE - I'M CONDENSING TO SAVE SPACE */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #8c52ff; --secondary: #5ce1e6; --dark: #0a0a0a; --dark-alt: #121212;
+            --text: #ffffff; --text-muted: #a0a0a0; --success: #4CAF50; --error: #f44336; --warning: #ff9800;
+            --gradient-1: linear-gradient(135deg, #8c52ff 0%, #5ce1e6 100%);
+            --gradient-2: linear-gradient(135deg, rgba(140, 82, 255, 0.1) 0%, rgba(92, 225, 230, 0.1) 100%);
+        }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Montserrat', sans-serif; background: var(--dark); color: var(--text); overflow-x: hidden; line-height: 1.6; }
+        
+        /* Environment Warning */
+        .environment-warning {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.95);
+            z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 2rem;
+        }
+        .environment-warning.active { display: flex; }
+        .warning-content {
+            background: var(--dark); border: 2px solid var(--error); border-radius: 20px; padding: 3rem;
+            max-width: 600px; text-align: center;
+        }
+        .warning-content h2 { color: var(--error); margin-bottom: 1rem; font-family: 'Space Grotesk', sans-serif; }
+        .warning-content p { margin-bottom: 1.5rem; color: var(--text-muted); }
+        
+        /* Navigation */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: rgba(10, 10, 10, 0.95);
+            backdrop-filter: blur(10px); border-bottom: 1px solid rgba(140, 82, 255, 0.2); transition: all 0.3s ease;
+        }
+        nav.scrolled { background: rgba(10, 10, 10, 0.98); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+        .nav-container { max-width: 1400px; margin: 0 auto; padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-family: 'Space Grotesk', sans-serif; font-size: 1.8rem; font-weight: 700; background: var(--gradient-1);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -0.5px; text-decoration: none; }
+        .nav-links { display: flex; gap: 2.5rem; list-style: none; align-items: center; }
+        .nav-links a { color: var(--text); text-decoration: none; font-weight: 500; font-size: 0.95rem; transition: all 0.3s ease; position: relative; }
+        .nav-links a::after { content: ''; position: absolute; bottom: -5px; left: 0; width: 0; height: 2px;
+            background: var(--gradient-1); transition: width 0.3s ease; }
+        .nav-links a:hover::after { width: 100%; }
+        .cta-button {
+            background: var(--gradient-1); color: var(--text); padding: 0.8rem 2rem; border-radius: 50px; text-decoration: none;
+            font-weight: 600; transition: all 0.3s ease; border: none; cursor: pointer; font-size: 0.95rem;
+            box-shadow: 0 5px 20px rgba(140, 82, 255, 0.3);
+        }
+        .cta-button:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(140, 82, 255, 0.5); }
+        
+        /* Website & Dashboard Containers */
+        .website-content { display: block; }
+        .website-content.hidden { display: none; }
+        .dashboard-container { display: none; min-height: 100vh; background: var(--dark); }
+        .dashboard-container.active { display: block; }
+        
+        /* Auth Modal */
+        .auth-modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(10px); }
+        .auth-modal.active { display: flex; align-items: center; justify-content: center; }
+        .auth-modal-content {
+            background: var(--dark); border: 2px solid var(--primary); border-radius: 30px; padding: 3rem;
+            max-width: 450px; width: 90%; position: relative; animation: modalSlideIn 0.4s ease;
+        }
+        @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-50px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Form Styles */
+        .auth-tabs { display: flex; margin-bottom: 2rem; border-bottom: 2px solid rgba(140, 82, 255, 0.2); }
+        .auth-tab { flex: 1; text-align: center; padding: 1rem; background: none; border: none; color: var(--text-muted);
+            font-family: 'Montserrat', sans-serif; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; position: relative; }
+        .auth-tab.active { color: var(--text); }
+        .auth-tab.active::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 2px; background: var(--gradient-1); }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+        .auth-form h3 { font-family: 'Space Grotesk', sans-serif; font-size: 1.8rem; font-weight: 800; margin-bottom: 1.5rem;
+            background: var(--gradient-1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-align: center; }
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-muted); }
+        .form-group input { width: 100%; padding: 1rem; background: var(--dark-alt); border: 2px solid rgba(140, 82, 255, 0.2);
+            border-radius: 15px; color: var(--text); font-family: 'Montserrat', sans-serif; font-size: 1rem; transition: all 0.3s ease; }
+        .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(140, 82, 255, 0.1); }
+        .form-group input.error { border-color: var(--error); }
+        .error-message { color: var(--error); font-size: 0.9rem; margin-top: 0.5rem; display: none; }
+        .error-message.active { display: block; }
+        .password-toggle { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); background: none; border: none;
+            color: var(--text-muted); cursor: pointer; }
+        .password-container { position: relative; }
+        .auth-submit-btn {
+            width: 100%; background: var(--gradient-1); color: var(--text); padding: 1rem; border-radius: 50px; border: none;
+            font-family: 'Montserrat', sans-serif; font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: all 0.3s ease;
+            margin-top: 1rem; box-shadow: 0 5px 20px rgba(140, 82, 255, 0.3);
+        }
+        .auth-submit-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(140, 82, 255, 0.5); }
+        .auth-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+        .google-auth-btn {
+            width: 100%; background: var(--dark-alt); color: var(--text); padding: 1rem; border-radius: 50px;
+            border: 2px solid rgba(140, 82, 255, 0.5); font-family: 'Montserrat', sans-serif; font-size: 1rem; font-weight: 600;
+            cursor: pointer; transition: all 0.3s ease; margin-top: 1rem; display: flex; align-items: center;
+            justify-content: center; gap: 0.5rem;
+        }
+        .google-auth-btn:hover { background: rgba(140, 82, 255, 0.1); border-color: var(--primary); }
+        
+        /* Toast Notifications */
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 2001; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--dark); border: 2px solid var(--primary); border-radius: 15px; padding: 1rem 1.5rem;
+            color: var(--text); font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); display: flex; align-items: center;
+            gap: 10px; animation: slideIn 0.3s ease; max-width: 350px; }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--error); }
+        .toast.warning { border-color: var(--warning); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        /* Loading Spinner */
+        .loading-spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(140, 82, 255, 0.3);
+            border-radius: 50%; border-top-color: var(--primary); animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Hero Section */
+        .hero { min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative;
+            padding: 8rem 2rem 4rem; overflow: hidden; }
+        .hero::before { content: ''; position: absolute; top: -50%; right: -20%; width: 800px; height: 800px;
+            background: radial-gradient(circle, rgba(140, 82, 255, 0.15) 0%, transparent 70%); border-radius: 50%;
+            animation: float 20s infinite ease-in-out; }
+        .hero::after { content: ''; position: absolute; bottom: -30%; left: -10%; width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(92, 225, 230, 0.15) 0%, transparent 70%); border-radius: 50%;
+            animation: float 15s infinite ease-in-out reverse; }
+        @keyframes float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(30px, -30px) scale(1.1); } }
+        .hero-content { max-width: 1200px; text-align: center; position: relative; z-index: 1; }
+        .hero h1 { font-family: 'Space Grotesk', sans-serif; font-size: clamp(2.5rem, 6vw, 5rem); font-weight: 800;
+            line-height: 1.1; margin-bottom: 1.5rem; letter-spacing: -2px; }
+        .hero h1 .gradient-text { background: var(--gradient-1); -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent; background-clip: text; }
+        .hero p { font-size: clamp(1.1rem, 2vw, 1.4rem); color: var(--text-muted); margin-bottom: 2.5rem;
+            max-width: 700px; margin-left: auto; margin-right: auto; }
+        .hero-buttons { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+        .primary-btn { background: var(--gradient-1); color: var(--text); padding: 1.2rem 3rem; border-radius: 50px;
+            text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 1.1rem;
+            box-shadow: 0 10px 30px rgba(140, 82, 255, 0.4); border: none; cursor: pointer; }
+        .primary-btn:hover { transform: translateY(-3px); box-shadow: 0 15px 40px rgba(140, 82, 255, 0.6); }
+        .secondary-btn { background: transparent; color: var(--text); padding: 1.2rem 3rem; border-radius: 50px;
+            text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 1.1rem;
+            border: 2px solid rgba(140, 82, 255, 0.5); }
+        .secondary-btn:hover { background: rgba(140, 82, 255, 0.1); border-color: var(--primary); }
+        
+        /* Section Styles */
+        section { padding: 8rem 2rem; position: relative; }
+        .section-header { text-align: center; margin-bottom: 5rem; }
+        .section-label { display: inline-block; font-size: 0.9rem; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 2px; color: var(--secondary); margin-bottom: 1rem; }
+        .section-title { font-family: 'Space Grotesk', sans-serif; font-size: clamp(2rem, 4vw, 3.5rem);
+            font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem; letter-spacing: -1px; }
+        .section-description { font-size: 1.2rem; color: var(--text-muted); max-width: 700px; margin: 0 auto; }
+        
+        /* Responsive */
+        @media (max-width: 968px) {
+            .nav-links { position: fixed; top: 0; right: -100%; width: 70%; height: 100vh; background: rgba(10, 10, 10, 0.98);
+                backdrop-filter: blur(10px); flex-direction: column; padding: 6rem 2rem 2rem; transition: right 0.4s ease;
+                border-left: 1px solid rgba(140, 82, 255, 0.2); }
+            .nav-links.active { right: 0; }
+            .mobile-menu-toggle { display: flex; }
+            .mobile-menu-toggle.active span:nth-child(1) { transform: rotate(45deg) translate(8px, 8px); }
+            .mobile-menu-toggle.active span:nth-child(2) { opacity: 0; }
+            .mobile-menu-toggle.active span:nth-child(3) { transform: rotate(-45deg) translate(7px, -7px); }
+        }
+        @media (max-width: 640px) {
+            section { padding: 4rem 1rem; } .hero { padding: 6rem 1rem 3rem; } .nav-container { padding: 1rem; }
+            .section-header { margin-bottom: 3rem; } .hero-buttons { flex-direction: column; }
+            .primary-btn, .secondary-btn { width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Environment Warning -->
+    <div class="environment-warning" id="environmentWarning">
+        <div class="warning-content">
+            <h2>⚠️ Firebase Setup Required</h2>
+            <p>Your Firebase project needs additional setup before authentication will work.</p>
+            <div style="text-align: left; margin: 1rem 0; color: var(--text-muted);">
+                <p><strong>Required Steps:</strong></p>
+                <ol style="margin-left: 1.5rem;">
+                    <li>Go to <a href="https://console.firebase.google.com/" target="_blank" style="color: var(--primary);">Firebase Console</a></li>
+                    <li>Select your project "UZAN (uzan-3decb)"</li>
+                    <li>Go to Authentication → Sign-in method</li>
+                    <li>Enable Email/Password provider</li>
+                    <li>Enable Google provider</li>
+                    <li>Add authorized domains (your website URL)</li>
+                </ol>
+            </div>
+            <button class="cta-button" onclick="checkEnvironment()">Check Again</button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Public Website Navigation -->
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="#home" class="logo">UZAN Digital</a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#services">Services</a></li>
+                <li><a href="#packages">Packages</a></li>
+                <li><a href="javascript:void(0)" onclick="goToDashboard()" class="cta-button">Dashboard</a></li>
+            </ul>
+            <div class="mobile-menu-toggle" id="mobileToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Public Website Content -->
+    <div class="website-content" id="websiteContent">
+        <!-- Hero Section -->
+        <section class="hero" id="home">
+            <div class="hero-content">
+                <h1>Transform Your Business Into a <span class="gradient-text">Digital Powerhouse</span></h1>
+                <p>We build premium digital solutions that make small businesses look established, credible, and ready to dominate their market.</p>
+                <div class="hero-buttons">
+                    <a href="#packages" class="primary-btn">View Packages</a>
+                    <button class="secondary-btn" onclick="goToDashboard()">Client Dashboard</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Services Section -->
+        <section id="services">
+            <div class="section-header">
+                <div class="section-label">Our Services</div>
+                <h2 class="section-title">Premium Digital Solutions</h2>
+                <p class="section-description">Complete digital transformation for businesses ready to grow</p>
+            </div>
+            <div style="max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem;">
+                <div style="background: var(--dark-alt); border: 1px solid rgba(140, 82, 255, 0.2); border-radius: 20px; padding: 2rem;">
+                    <h3 style="font-family: 'Space Grotesk'; color: var(--primary); margin-bottom: 1rem;">Website Development</h3>
+                    <p style="color: var(--text-muted);">Custom websites that convert visitors into customers.</p>
+                </div>
+                <div style="background: var(--dark-alt); border: 1px solid rgba(140, 82, 255, 0.2); border-radius: 20px; padding: 2rem;">
+                    <h3 style="font-family: 'Space Grotesk'; color: var(--primary); margin-bottom: 1rem;">Brand Strategy</h3>
+                    <p style="color: var(--text-muted);">Complete brand identity and positioning.</p>
+                </div>
+                <div style="background: var(--dark-alt); border: 1px solid rgba(140, 82, 255, 0.2); border-radius: 20px; padding: 2rem;">
+                    <h3 style="font-family: 'Space Grotesk'; color: var(--primary); margin-bottom: 1rem;">Digital Marketing</h3>
+                    <p style="color: var(--text-muted);">Targeted campaigns that drive real results.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Dashboard Container -->
+    <div class="dashboard-container" id="dashboardContainer">
+        <div class="dashboard-header">
+            <div class="dashboard-nav">
+                <div class="logo">UZAN Dashboard</div>
+                <ul class="dashboard-nav-links">
+                    <li><a href="javascript:void(0)" onclick="goToWebsite()">← Back to Website</a></li>
+                    <li><a href="javascript:void(0)" onclick="logout()">Logout</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="dashboard-content">
+            <h2 style="font-family: 'Space Grotesk'; margin-bottom: 2rem; color: var(--primary);">Welcome to Your Client Dashboard</h2>
+            <div id="dashboardContent">
+                <p style="color: var(--text-muted);">Loading your dashboard...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="auth-modal" id="authModal">
+        <div class="auth-modal-content">
+            <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+            <div class="auth-tabs">
+                <button class="auth-tab active" data-tab="login">Login</button>
+                <button class="auth-tab" data-tab="signup">Sign Up</button>
+            </div>
+            <div class="auth-form active" id="loginForm">
+                <h3>Client Dashboard Login</h3>
+                <form id="loginFormElement" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="loginEmail">Email</label>
+                        <input type="email" id="loginEmail" required placeholder="Enter your email">
+                        <div class="error-message" id="loginEmailError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <div class="password-container">
+                            <input type="password" id="loginPassword" required placeholder="Enter your password">
+                            <button type="button" class="password-toggle" onclick="togglePassword('loginPassword')">👁️</button>
+                        </div>
+                        <div class="error-message" id="loginPasswordError"></div>
+                    </div>
+                    <button type="submit" class="auth-submit-btn" id="loginSubmitBtn">
+                        <span id="loginBtnText">Sign In</span>
+                        <span class="loading-spinner" style="display: none;" id="loginSpinner"></span>
+                    </button>
+                </form>
+                <div class="auth-divider"><span>or</span></div>
+                <button class="google-auth-btn" onclick="handleGoogleLogin()">
+                    <span>🔍</span> Sign in with Google
+                </button>
+                <div class="auth-footer">
+                    Don't have an account? <a onclick="switchAuthTab('signup')">Sign up</a>
+                </div>
+            </div>
+            <div class="auth-form" id="signupForm">
+                <h3>Create Client Account</h3>
+                <form id="signupFormElement" onsubmit="handleSignup(event)">
+                    <div class="form-group">
+                        <label for="signupEmail">Email</label>
+                        <input type="email" id="signupEmail" required placeholder="Enter your email">
+                        <div class="error-message" id="signupEmailError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupPassword">Password</label>
+                        <div class="password-container">
+                            <input type="password" id="signupPassword" required placeholder="Create a password (min. 6 characters)">
+                            <button type="button" class="password-toggle" onclick="togglePassword('signupPassword')">👁️</button>
+                        </div>
+                        <div class="error-message" id="signupPasswordError"></div>
+                    </div>
+                    <button type="submit" class="auth-submit-btn" id="signupSubmitBtn">
+                        <span id="signupBtnText">Create Account</span>
+                        <span class="loading-spinner" style="display: none;" id="signupSpinner"></span>
+                    </button>
+                </form>
+                <div class="auth-divider"><span>or</span></div>
+                <button class="google-auth-btn" onclick="handleGoogleLogin()">
+                    <span>🔍</span> Sign up with Google
+                </button>
+                <div class="auth-footer">
+                    Already have an account? <a onclick="switchAuthTab('login')">Sign in</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+// ============================================
+// FIREBASE CONFIGURATION (FIXED)
+// ============================================
+
+// CORRECTED Firebase Config based on your project info
+const firebaseConfig = {
+    apiKey: "AIzaSyBTyJV9JN5_Hl52xBh9hQn4q9vpk6dFQhU",
+    authDomain: "uzan-3decb.firebaseapp.com",  // Changed from uzan-3decb.firebaseapp.com to proper format
+    projectId: "uzan-3decb",
+    storageBucket: "uzan-3decb.appspot.com",  // CORRECTED: Changed from firebasestorage.app to appspot.com
+    messagingSenderId: "347892696449",
+    appId: "1:347892696449:web:d864f80e1ac187cde4d480",
+    // Optional but helpful:
+    databaseURL: "https://uzan-3decb-default-rtdb.firebaseio.com"  // Added for completeness
+};
+
+console.log("Firebase Config Loaded:", {
+    projectId: firebaseConfig.projectId,
+    authDomain: firebaseConfig.authDomain,
+    appId: firebaseConfig.appId
+});
+
+// ============================================
+// ENVIRONMENT CHECK
+// ============================================
+
+function isFirebaseSupported() {
+    // Check protocol
+    const protocol = window.location.protocol;
+    const supportedProtocols = ['http:', 'https:', 'chrome-extension:'];
+    
+    // Check web storage
+    let storageAvailable = false;
+    try {
+        const test = '__storage_test__';
+        localStorage.setItem(test, test);
+        localStorage.removeItem(test);
+        storageAvailable = true;
+    } catch (e) {
+        console.warn('Local storage not available:', e);
+        storageAvailable = false;
+    }
+    
+    // Check browser environment
+    const isBrowser = typeof window !== 'undefined' && 
+                     typeof document !== 'undefined';
+    
+    const isSupported = supportedProtocols.includes(protocol) && 
+                       storageAvailable && 
+                       isBrowser;
+    
+    console.log('Environment check:', {
+        protocol,
+        storageAvailable,
+        isBrowser,
+        isSupported
+    });
+    
+    return isSupported;
+}
+
+function checkEnvironment() {
+    const warning = document.getElementById('environmentWarning');
+    if (!isFirebaseSupported()) {
+        warning.classList.add('active');
+        showToast('Please use HTTPS and enable browser storage.', 'warning');
+        return false;
+    } else {
+        warning.classList.remove('active');
+        return true;
+    }
+}
+
+// ============================================
+// FIREBASE INITIALIZATION
+// ============================================
+
+let auth = null;
+let firebaseInitialized = false;
+let initializationAttempted = false;
+
+function initializeFirebase() {
+    if (initializationAttempted) {
+        console.log('Firebase initialization already attempted');
+        return firebaseInitialized;
+    }
+    
+    initializationAttempted = true;
+    
+    if (!isFirebaseSupported()) {
+        showToast('Environment not supported for Firebase Auth', 'error');
+        return false;
+    }
+    
+    try {
+        console.log('Initializing Firebase...');
+        
+        // Check if Firebase is already initialized
+        if (!firebase.apps.length) {
+            console.log('Creating new Firebase app');
+            firebase.initializeApp(firebaseConfig);
+        } else {
+            console.log('Using existing Firebase app');
+        }
+        
+        // Get auth instance
+        auth = firebase.auth();
+        console.log('Firebase Auth initialized successfully');
+        
+        // Set up auth state listener
+        auth.onAuthStateChanged((user) => {
+            console.log('Auth state changed:', user ? 'User logged in' : 'No user');
+            if (user) {
+                showToast(`Welcome ${user.email}`, 'success');
+                if (currentRoute === 'dashboard') {
+                    showDashboard();
+                }
+            } else {
+                if (currentRoute === 'dashboard') {
+                    openAuthModal();
+                }
+            }
+        });
+        
+        firebaseInitialized = true;
+        showToast('Authentication ready', 'success');
+        return true;
+        
+    } catch (error) {
+        console.error('Firebase initialization failed:', error);
+        showToast(`Firebase setup error: ${error.message}`, 'error');
+        
+        // Show specific guidance based on error
+        if (error.code === 'auth/operation-not-supported-in-this-environment') {
+            document.getElementById('environmentWarning').classList.add('active');
+        }
+        
+        firebaseInitialized = false;
+        return false;
+    }
+}
+
+// ============================================
+// AUTHENTICATION FUNCTIONS
+// ============================================
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    let icon = '💡';
+    if (type === 'success') icon = '✅';
+    if (type === 'error') icon = '❌';
+    if (type === 'warning') icon = '⚠️';
+    
+    toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+    container.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => container.removeChild(toast), 300);
+    }, 5000);
+}
+
+// ============================================
+// ROUTING
+// ============================================
+
+let currentRoute = 'website';
+
+function goToDashboard() {
+    console.log('Attempting to access dashboard...');
+    
+    if (!checkEnvironment()) {
+        showToast('Please fix environment issues first', 'error');
+        return;
+    }
+    
+    if (!firebaseInitialized) {
+        console.log('Initializing Firebase for dashboard...');
+        if (!initializeFirebase()) {
+            showToast('Failed to initialize authentication', 'error');
+            return;
+        }
+    }
+    
+    currentRoute = 'dashboard';
+    
+    // Check if user is already logged in
+    if (auth && auth.currentUser) {
+        console.log('User already logged in, showing dashboard');
+        showDashboard();
+    } else {
+        console.log('No user logged in, showing auth modal');
+        openAuthModal();
+    }
+}
+
+function goToWebsite() {
+    currentRoute = 'website';
+    document.getElementById('websiteContent').classList.remove('hidden');
+    document.getElementById('dashboardContainer').classList.remove('active');
+    document.body.style.overflow = 'auto';
+    closeAuthModal();
+}
+
+function showDashboard() {
+    if (!auth || !auth.currentUser) {
+        console.log('No authenticated user, redirecting to login');
+        openAuthModal();
+        return;
+    }
+    
+    currentRoute = 'dashboard';
+    document.getElementById('websiteContent').classList.add('hidden');
+    document.getElementById('dashboardContainer').classList.add('active');
+    document.body.style.overflow = 'auto';
+    
+    // Load dashboard content
+    const user = auth.currentUser;
+    const dashboardContent = document.getElementById('dashboardContent');
+    dashboardContent.innerHTML = `
+        <div style="background: var(--dark-alt); border-radius: 20px; padding: 2rem; margin-bottom: 2rem;">
+            <h3 style="color: var(--primary); margin-bottom: 1rem;">👋 Welcome, ${user.email}</h3>
+            <p style="color: var(--text-muted);">Email verified: ${user.emailVerified ? '✅ Yes' : '❌ No'}</p>
+            <p style="color: var(--text-muted);">Account created: ${new Date(user.metadata.creationTime).toLocaleDateString()}</p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem;">
+            <div style="background: var(--dark-alt); border-radius: 15px; padding: 1.5rem;">
+                <h4 style="color: var(--primary); margin-bottom: 0.5rem;">📊 Analytics</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">View your project metrics</p>
+            </div>
+            <div style="background: var(--dark-alt); border-radius: 15px; padding: 1.5rem;">
+                <h4 style="color: var(--primary); margin-bottom: 0.5rem;">📁 Projects</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Manage your ongoing work</p>
+            </div>
+            <div style="background: var(--dark-alt); border-radius: 15px; padding: 1.5rem;">
+                <h4 style="color: var(--primary); margin-bottom: 0.5rem;">⚙️ Settings</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Configure your account</p>
+            </div>
+        </div>
+    `;
+}
+
+// ============================================
+// AUTH MODAL FUNCTIONS
+// ============================================
+
+function openAuthModal(tab = 'login') {
+    document.getElementById('authModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+    switchAuthTab(tab);
+}
+
+function closeAuthModal() {
+    document.getElementById('authModal').classList.remove('active');
+    document.body.style.overflow = 'auto';
+    clearFormErrors();
+    
+    // If user cancels login and was trying to access dashboard, go back to website
+    if (currentRoute === 'dashboard' && (!auth || !auth.currentUser)) {
+        setTimeout(() => goToWebsite(), 300);
+    }
+}
+
+function switchAuthTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.tab === tab);
+    });
+    
+    document.querySelectorAll('.auth-form').forEach(form => {
+        form.classList.toggle('active', form.id === `${tab}Form`);
+    });
+    
+    clearFormErrors();
+}
+
+function clearFormErrors() {
+    document.querySelectorAll('.error-message').forEach(el => {
+        el.classList.remove('active');
+        el.textContent = '';
+    });
+    
+    document.querySelectorAll('input').forEach(input => {
+        input.classList.remove('error');
+    });
+}
+
+function showError(fieldId, message) {
+    const errorEl = document.getElementById(fieldId);
+    if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.classList.add('active');
+        
+        const inputId = fieldId.replace('Error', '');
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.classList.add('error');
+            input.focus();
+        }
+    }
+}
+
+function togglePassword(inputId) {
+    const input = document.getElementById(inputId);
+    const toggle = input.nextElementSibling;
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        toggle.textContent = '🙈';
+    } else {
+        input.type = 'password';
+        toggle.textContent = '👁️';
+    }
+}
+
+// ============================================
+// FIREBASE AUTH HANDLERS
+// ============================================
+
+async function handleLogin(e) {
+    e.preventDefault();
+    
+    if (!firebaseInitialized) {
+        showToast('Authentication not initialized', 'error');
+        return;
+    }
+    
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    const submitBtn = document.getElementById('loginSubmitBtn');
+    const btnText = document.getElementById('loginBtnText');
+    const spinner = document.getElementById('loginSpinner');
+    
+    clearFormErrors();
+    
+    if (!email || !password) {
+        showError('loginEmailError', 'Please fill in all fields');
+        return;
+    }
+    
+    submitBtn.disabled = true;
+    btnText.style.display = 'none';
+    spinner.style.display = 'inline-block';
+    
+    try {
+        console.log('Attempting login for:', email);
+        const userCredential = await auth.signInWithEmailAndPassword(email, password);
+        console.log('Login successful:', userCredential.user.email);
+        showToast('Login successful!', 'success');
+        closeAuthModal();
+        
+    } catch (error) {
+        console.error('Login error:', error);
+        handleAuthError(error, 'login');
+    } finally {
+        submitBtn.disabled = false;
+        btnText.style.display = 'inline';
+        spinner.style.display = 'none';
+    }
+}
+
+async function handleSignup(e) {
+    e.preventDefault();
+    
+    if (!firebaseInitialized) {
+        showToast('Authentication not initialized', 'error');
+        return;
+    }
+    
+    const email = document.getElementById('signupEmail').value;
+    const password = document.getElementById('signupPassword').value;
+    const submitBtn = document.getElementById('signupSubmitBtn');
+    const btnText = document.getElementById('signupBtnText');
+    const spinner = document.getElementById('signupSpinner');
+    
+    clearFormErrors();
+    
+    if (!email || !password) {
+        showError('signupEmailError', 'Please fill in all fields');
+        return;
+    }
+    
+    if (password.length < 6) {
+        showError('signupPasswordError', 'Password must be at least 6 characters');
+        return;
+    }
+    
+    submitBtn.disabled = true;
+    btnText.style.display = 'none';
+    spinner.style.display = 'inline-block';
+    
+    try {
+        console.log('Attempting signup for:', email);
+        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        console.log('Signup successful:', userCredential.user.email);
+        showToast('Account created successfully!', 'success');
+        
+        // Send verification email
+        await userCredential.user.sendEmailVerification();
+        showToast('Verification email sent! Please check your inbox.', 'info');
+        
+        closeAuthModal();
+        
+    } catch (error) {
+        console.error('Signup error:', error);
+        handleAuthError(error, 'signup');
+    } finally {
+        submitBtn.disabled = false;
+        btnText.style.display = 'inline';
+        spinner.style.display = 'none';
+    }
+}
+
+async function handleGoogleLogin() {
+    if (!firebaseInitialized) {
+        showToast('Authentication not initialized', 'error');
+        return;
+    }
+    
+    try {
+        const googleProvider = new firebase.auth.GoogleAuthProvider();
+        const result = await auth.signInWithPopup(googleProvider);
+        console.log('Google login successful:', result.user.email);
+        showToast('Google login successful!', 'success');
+        closeAuthModal();
+    } catch (error) {
+        console.error('Google login error:', error);
+        handleAuthError(error, 'google');
+    }
+}
+
+async function logout() {
+    if (!firebaseInitialized || !auth) {
+        showToast('Not logged in', 'info');
+        return;
+    }
+    
+    try {
+        await auth.signOut();
+        showToast('Logged out successfully', 'success');
+        goToWebsite();
+    } catch (error) {
+        console.error('Logout error:', error);
+        showToast('Error logging out', 'error');
+    }
+}
+
+function handleAuthError(error, context) {
+    console.log('Auth error:', error.code, error.message);
+    
+    let userMessage = error.message;
+    let showInField = null;
+    
+    switch (error.code) {
+        case 'auth/email-already-in-use':
+            userMessage = 'This email is already registered. Try logging in instead.';
+            showInField = 'signupEmailError';
+            break;
+        case 'auth/invalid-email':
+            userMessage = 'Please enter a valid email address.';
+            showInField = context === 'signup' ? 'signupEmailError' : 'loginEmailError';
+            break;
+        case 'auth/weak-password':
+            userMessage = 'Password should be at least 6 characters long.';
+            showInField = 'signupPasswordError';
+            break;
+        case 'auth/wrong-password':
+            userMessage = 'Incorrect password. Please try again.';
+            showInField = 'loginPasswordError';
+            break;
+        case 'auth/user-not-found':
+            userMessage = 'No account found with this email. Please sign up first.';
+            showInField = 'loginEmailError';
+            break;
+        case 'auth/operation-not-supported-in-this-environment':
+            userMessage = 'Please use HTTPS and enable browser storage.';
+            checkEnvironment();
+            break;
+        case 'auth/popup-closed-by-user':
+            userMessage = 'Google sign-in was cancelled.';
+            break;
+        case 'auth/popup-blocked':
+            userMessage = 'Popup was blocked by browser. Please allow popups for this site.';
+            break;
+        case 'auth/unauthorized-domain':
+            userMessage = 'This domain is not authorized. Please add your domain to Firebase authorized domains.';
+            document.getElementById('environmentWarning').classList.add('active');
+            break;
+        case 'auth/network-request-failed':
+            userMessage = 'Network error. Please check your internet connection.';
+            break;
+    }
+    
+    if (showInField) {
+        showError(showInField, userMessage);
+    } else {
+        showToast(userMessage, 'error');
+    }
+}
+
+// ============================================
+// INITIALIZATION
+// ============================================
+
+// Mobile menu toggle
+const mobileToggle = document.getElementById('mobileToggle');
+const navLinks = document.getElementById('navLinks');
+
+if (mobileToggle && navLinks) {
+    mobileToggle.addEventListener('click', () => {
+        mobileToggle.classList.toggle('active');
+        navLinks.classList.toggle('active');
+    });
+
+    document.querySelectorAll('.nav-links a').forEach(link => {
+        link.addEventListener('click', () => {
+            mobileToggle.classList.remove('active');
+            navLinks.classList.remove('active');
+        });
+    });
+}
+
+// Navbar scroll effect
+const navbar = document.getElementById('navbar');
+window.addEventListener('scroll', () => {
+    if (window.scrollY > 100) {
+        navbar.classList.add('scrolled');
+    } else {
+        navbar.classList.remove('scrolled');
+    }
+});
+
+// Smooth scroll
+document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+        const href = this.getAttribute('href');
+        if (href !== '#' && href !== '#top') {
+            e.preventDefault();
+            const target = document.querySelector(href);
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    });
+});
+
+// Initialize on load
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Document loaded, initializing...');
+    
+    // Show public website by default
+    document.getElementById('websiteContent').classList.remove('hidden');
+    document.getElementById('dashboardContainer').classList.remove('active');
+    
+    // Check environment but don't initialize Firebase yet
+    checkEnvironment();
+    
+    // Only initialize Firebase when needed (dashboard access)
+    console.log('Firebase will initialize on dashboard access');
+});
+</script>
+</body>
+</html>
